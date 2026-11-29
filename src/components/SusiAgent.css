@@ -258,3 +258,28 @@
 .appointment-item strong { color: #1b5e20; font-size: 14px; }
 .appointment-item .concern { color: #555; font-style: italic; }
 .appointment-item .timestamp { color: #9e9e9e; font-size: 11px; }
+
+/* Netzwerk- und Wiederverbindungs-Status */
+.status-value.reconnecting { color: #e65100; animation: susi-pulse 1.2s ease-in-out infinite; }
+.status-value.error { color: #c62828; }
+.transport-fallback { color: #e65100; }
+
+.network-warning {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  border: 1px solid #ffcc80;
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.network-warning.offline {
+  border-color: #ef9a9a;
+  background: #ffebee;
+  color: #b71c1c;
+}
+
+@keyframes susi-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}

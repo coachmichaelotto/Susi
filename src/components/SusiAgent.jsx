@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { useConversation } from '@elevenlabs/react';
+import React, { useState, useRef, useEffect } from 'react';
+import { ConversationProvider, useConversation } from '@elevenlabs/react';
 import './SusiAgent.css';
 
 const VACATION_AGENT_ID = import.meta.env.VITE_VACATION_AGENT_ID || 'agent_2101kzttd6y0fd0agf02sx7a4czc';
@@ -13,85 +13,288 @@ function isInVacation() {
   return now >= VACATION_START && now <= VACATION_END;
 }
 
-function SusiAgent() {
+const MAX_RECONNECT_ATTEMPTS = 5;
+const BASE_DELAY_MS = 1000;
+const MAX_DELAY_MS = 8000;
+// Nach so vielen WebRTC-Abbrüchen (nach erfolgreichem Verbinden) auf WebSocket wechseln
+const WEBRTC_DROPS_BEFORE_FALLBACK = 2;
+
+const TRANSPORT_LABEL = { webrtc: 'WebRTC', websocket: 'WebSocket (Ausweichmodus)' };
+
+function getWeakNetwork() {
+  const c = typeof navigator !== 'undefined' ? navigator.connection : undefined;
+  if (!c) return false;
+  return c.effectiveType === '2g' || c.effectiveType === 'slow-2g' ||
+    (typeof c.downlink === 'number' && c.downlink > 0 && c.downlink < 1);
+}
+
+function isMicError(error) {
+  const name = error?.name;
+  return name === 'NotAllowedError' || name === 'PermissionDeniedError' ||
+    name === 'SecurityError';
+}
+
+function SusiAgentInner() {
   const [messages, setMessages] = useState([]);
   const [userInput, setUserInput] = useState('');
   const [bookedAppointments, setBookedAppointments] = useState([]);
+  const [transport, setTransport] = useState('webrtc');
+  const [reconnect, setReconnect] = useState(null); // { attempt } | null
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [weakNetwork, setWeakNetwork] = useState(getWeakNetwork);
   const messagesEndRef = useRef(null);
+
+  // Refs, damit Callbacks nie auf veraltete Werte zugreifen
+  const userEndedRef = useRef(false);       // Nutzer hat bewusst beendet
+  const unmountedRef = useRef(false);
+  const timerRef = useRef(null);            // geplanter Reconnect
+  const attemptRef = useRef(0);             // Reconnect-Versuche seit letztem Erfolg
+  const transportRef = useRef('webrtc');
+  const webrtcDropsRef = useRef(0);
+  const startingRef = useRef(false);        // Verbindungsaufbau läuft
+  const pendingReconnectRef = useRef(false); // Reconnect wartet auf Netz
+  const sessionActiveRef = useRef(false);   // Reconnect-Zyklus oder Gespräch aktiv
+  const startRef = useRef(null);
+
+  const addMessage = (type, text) => setMessages(prev => [...prev, { type, text }]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const clearTimer = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const setTransportBoth = (t) => {
+    transportRef.current = t;
+    setTransport(t);
+  };
+
+  const handleToolResponse = (tool) => {
+    if (!tool || tool.tool_name !== 'book_appointment') return;
+    const raw = tool.response ?? tool.tool_response ?? tool.result;
+    if (!raw) return;
+    try {
+      const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (result.success || result.status === 'booked') {
+        setBookedAppointments(prev => [...prev, {
+          name: result.customer_name || '',
+          datetime: result.datetime || result.slot || '',
+          concern: result.concern || '',
+          timestamp: new Date().toLocaleString('de-DE')
+        }]);
+      }
+    } catch {
+      // Tool-Antwort kein JSON — ignorieren
+    }
+  };
+
+  // Verbindung ist fehlgeschlagen oder unerwartet abgebrochen -> erneut versuchen
+  const scheduleReconnect = ({ duringStart }) => {
+    if (userEndedRef.current || unmountedRef.current) return;
+    if (timerRef.current) return; // es ist bereits ein Versuch geplant
+
+    // Transport-Fallback: Start-Fehler sofort, Abbrüche nach mehrfachem Auftreten
+    if (transportRef.current === 'webrtc') {
+      webrtcDropsRef.current += 1;
+      if (duringStart || webrtcDropsRef.current >= WEBRTC_DROPS_BEFORE_FALLBACK) {
+        setTransportBoth('websocket');
+        addMessage('system', 'WebRTC instabil – wechsle auf WebSocket (robuster bei schwachem WLAN).');
+      }
+    }
+
+    if (attemptRef.current >= MAX_RECONNECT_ATTEMPTS) {
+      sessionActiveRef.current = false;
+      pendingReconnectRef.current = false;
+      setReconnect(null);
+      addMessage('error', 'Verbindung konnte nicht wiederhergestellt werden. Bitte Netzwerk prüfen und das Gespräch neu starten.');
+      return;
+    }
+
+    attemptRef.current += 1;
+    const attempt = attemptRef.current;
+    setReconnect({ attempt });
+
+    if (!navigator.onLine) {
+      pendingReconnectRef.current = true;
+      attemptRef.current -= 1; // Offline-Zeit zählt nicht als Versuch
+      addMessage('system', 'Verbindung unterbrochen – warte auf Netzwerk…');
+      return;
+    }
+
+    const delay = Math.min(BASE_DELAY_MS * 2 ** (attempt - 1), MAX_DELAY_MS);
+    addMessage('system', `Verbindung unterbrochen – neuer Versuch (${attempt}/${MAX_RECONNECT_ATTEMPTS})…`);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      if (userEndedRef.current || unmountedRef.current) return;
+      if (!navigator.onLine) {
+        pendingReconnectRef.current = true;
+        return;
+      }
+      startRef.current?.();
+    }, delay);
+  };
+
   const conversation = useConversation({
     onConnect: () => {
-      setMessages(prev => [...prev, {
-        type: 'system',
-        text: 'Verbunden mit Susi Urlaubsvertretung'
-      }]);
+      startingRef.current = false;
+      attemptRef.current = 0;
+      pendingReconnectRef.current = false;
+      sessionActiveRef.current = true;
+      setReconnect(null);
+      addMessage('system', 'Verbunden mit Susi Urlaubsvertretung');
     },
-    onDisconnect: () => {
-      setMessages(prev => [...prev, {
-        type: 'system',
-        text: 'Gespräch beendet'
-      }]);
+    // details.reason: 'user' (endSession), 'agent' (Agent beendet Gespräch), 'error' (Abbruch)
+    onDisconnect: (details) => {
+      startingRef.current = false;
+      const reason = details?.reason;
+      if (userEndedRef.current || reason === 'user') {
+        sessionActiveRef.current = false;
+        addMessage('system', 'Gespräch beendet');
+        return;
+      }
+      if (reason === 'agent') {
+        sessionActiveRef.current = false;
+        setReconnect(null);
+        addMessage('system', 'Gespräch beendet');
+        return;
+      }
+      // 'error' oder unbekannter Grund -> unerwarteter Abbruch
+      scheduleReconnect({ duringStart: false });
     },
     onMessage: (message) => {
-      if (message.user_transcription_event) {
-        setMessages(prev => [...prev, {
-          type: 'user',
-          text: message.user_transcription_event.user_transcript
-        }]);
+      // Aktuelles Format: { message, role: 'user' | 'agent' }
+      if (typeof message?.message === 'string' && message.role) {
+        addMessage(message.role === 'user' ? 'user' : 'agent', message.message);
+        scrollToBottom();
+        return;
+      }
+      // Älteres Format
+      if (message?.user_transcription_event) {
+        addMessage('user', message.user_transcription_event.user_transcript);
         scrollToBottom();
       }
-      if (message.agent_response_event) {
-        setMessages(prev => [...prev, {
-          type: 'agent',
-          text: message.agent_response_event.agent_response
-        }]);
+      if (message?.agent_response_event) {
+        addMessage('agent', message.agent_response_event.agent_response);
         scrollToBottom();
       }
-      if (message.agent_tool_response) {
-        const tool = message.agent_tool_response;
-        if (tool.tool_name === 'book_appointment' && tool.response) {
-          try {
-            const result = JSON.parse(tool.response);
-            if (result.success || result.status === 'booked') {
-              setBookedAppointments(prev => [...prev, {
-                name: result.customer_name || '',
-                datetime: result.datetime || result.slot || '',
-                concern: result.concern || '',
-                timestamp: new Date().toLocaleString('de-DE')
-              }]);
-            }
-          } catch {
-            // Tool-Antwort kein JSON — ignorieren
-          }
-        }
+      if (message?.agent_tool_response) {
+        handleToolResponse(message.agent_tool_response);
       }
     },
+    onAgentToolResponse: handleToolResponse,
     onError: (error) => {
-      setMessages(prev => [...prev, {
-        type: 'error',
-        text: `Fehler: ${error.message}`
-      }]);
+      const text = typeof error === 'string' ? error : error?.message || 'Unbekannter Fehler';
+      if (startingRef.current) {
+        // Verbindungsaufbau fehlgeschlagen
+        startingRef.current = false;
+        addMessage('error', `Verbindungsfehler: ${text}`);
+        scheduleReconnect({ duringStart: true });
+        return;
+      }
+      addMessage('error', `Fehler: ${text}`);
     },
   });
 
-  const startConversation = async () => {
+  const beginConnection = () => {
+    if (userEndedRef.current || unmountedRef.current) return;
+    startingRef.current = true;
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
-      await conversation.startSession({
+      conversation.startSession({
         agentId: VACATION_AGENT_ID,
-        connectionType: 'webrtc',
+        connectionType: transportRef.current,
       });
     } catch (error) {
-      setMessages(prev => [...prev, {
-        type: 'error',
-        text: 'Mikrofon-Zugriff verweigert oder Verbindungsfehler.'
-      }]);
+      startingRef.current = false;
+      addMessage('error', `Verbindungsfehler: ${error?.message || error}`);
+      scheduleReconnect({ duringStart: true });
     }
   };
+  // Immer die aktuelle Version für Timer/Netzwerk-Callbacks bereithalten
+  startRef.current = beginConnection;
+
+  const startConversation = async () => {
+    userEndedRef.current = false;
+    clearTimer();
+    attemptRef.current = 0;
+    webrtcDropsRef.current = 0;
+    pendingReconnectRef.current = false;
+    setReconnect(null);
+    setTransportBoth('webrtc');
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop()); // nur Berechtigung prüfen
+    } catch (error) {
+      if (isMicError(error)) {
+        addMessage('error', 'Mikrofon-Zugriff verweigert. Bitte Berechtigung im Browser erlauben.');
+      } else if (error?.name === 'NotFoundError' || error?.name === 'OverconstrainedError') {
+        addMessage('error', 'Kein Mikrofon gefunden. Bitte ein Mikrofon anschließen.');
+      } else {
+        addMessage('error', `Mikrofon konnte nicht gestartet werden: ${error?.message || error}`);
+      }
+      return;
+    }
+
+    sessionActiveRef.current = true;
+    beginConnection();
+  };
+
+  const endConversation = () => {
+    userEndedRef.current = true;
+    sessionActiveRef.current = false;
+    pendingReconnectRef.current = false;
+    clearTimer();
+    const wasReconnecting = reconnect !== null;
+    setReconnect(null);
+    conversation.endSession();
+    if (wasReconnecting && conversation.status !== 'connected') {
+      addMessage('system', 'Wiederverbindung abgebrochen');
+    }
+  };
+
+  // Netzwerk-Überwachung. Cleanup macht den Effekt StrictMode-sicher.
+  useEffect(() => {
+    unmountedRef.current = false;
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (pendingReconnectRef.current && !userEndedRef.current) {
+        pendingReconnectRef.current = false;
+        addMessage('system', 'Netzwerk wieder verfügbar – verbinde neu…');
+        clearTimer();
+        startRef.current?.();
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      clearTimer(); // Retries pausieren
+      if (sessionActiveRef.current && reconnectActive()) {
+        pendingReconnectRef.current = true;
+      }
+    };
+    const reconnectActive = () => attemptRef.current > 0;
+    const handleConnChange = () => setWeakNetwork(getWeakNetwork());
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    const conn = navigator.connection;
+    conn?.addEventListener?.('change', handleConnChange);
+
+    return () => {
+      unmountedRef.current = true;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      conn?.removeEventListener?.('change', handleConnChange);
+      clearTimer();
+    };
+  }, []);
 
   const sendMessage = () => {
     if (userInput.trim() && conversation.status === 'connected') {
@@ -123,6 +326,17 @@ function SusiAgent() {
         </div>
       </div>
 
+      {!isOnline && (
+        <div className="network-warning offline" role="alert">
+          Keine Internetverbindung – Gespräch pausiert, Wiederverbindung erfolgt automatisch, sobald das WLAN wieder da ist.
+        </div>
+      )}
+      {isOnline && weakNetwork && (
+        <div className="network-warning weak" role="status">
+          Schwaches WLAN erkannt – Sprachqualität kann leiden.
+        </div>
+      )}
+
       <div className="conversation-box">
         <div className="messages">
           {messages.length === 0 && (
@@ -148,11 +362,22 @@ function SusiAgent() {
         <div className="status">
           <div className="status-row">
             <span>Status:</span>
-            <strong className={`status-value ${conversation.status}`}>
-              {conversation.status === 'connected' ? 'Verbunden' :
-               conversation.status === 'connecting' ? 'Verbindet…' : 'Getrennt'}
+            <strong className={`status-value ${reconnect && conversation.status !== 'connected' ? 'reconnecting' : conversation.status}`}>
+              {reconnect && conversation.status !== 'connected'
+                ? `Verbindung wird wiederhergestellt (${reconnect.attempt}/${MAX_RECONNECT_ATTEMPTS})…`
+                : conversation.status === 'connected' ? 'Verbunden' :
+                  conversation.status === 'connecting' ? 'Verbindet…' :
+                  conversation.status === 'error' ? 'Fehler' : 'Getrennt'}
             </strong>
           </div>
+          {(conversation.status === 'connected' || conversation.status === 'connecting' || reconnect) && (
+            <div className="status-row">
+              <span>Übertragung:</span>
+              <strong className={transport === 'websocket' ? 'transport-fallback' : ''}>
+                {TRANSPORT_LABEL[transport]}
+              </strong>
+            </div>
+          )}
           {conversation.status === 'connected' && (
             <div className="status-row">
               <span>Susi:</span>
@@ -164,14 +389,14 @@ function SusiAgent() {
         <div className="button-group">
           <button
             onClick={startConversation}
-            disabled={conversation.status === 'connected' || conversation.status === 'connecting'}
+            disabled={conversation.status === 'connected' || conversation.status === 'connecting' || reconnect !== null}
             className="btn btn-primary"
           >
             Gespräch starten
           </button>
           <button
-            onClick={() => conversation.endSession()}
-            disabled={conversation.status !== 'connected'}
+            onClick={endConversation}
+            disabled={conversation.status !== 'connected' && reconnect === null}
             className="btn btn-danger"
           >
             Gespräch beenden
@@ -209,6 +434,15 @@ function SusiAgent() {
       )}
 
     </div>
+  );
+}
+
+// useConversation benötigt ab @elevenlabs/react 1.x einen ConversationProvider
+function SusiAgent() {
+  return (
+    <ConversationProvider>
+      <SusiAgentInner />
+    </ConversationProvider>
   );
 }
 

@@ -40,6 +40,17 @@ VITE_AGENT_ID=agent_6001kmswk8etf5rrfknb32hamt1k
 - [Agents API](https://elevenlabs.io/docs/api-reference/agents/get)
 - [Conversations API](https://elevenlabs.io/docs/api-reference/conversations/get)
 
+## Bei schlechtem WLAN
+
+Die App verbindet sich bei Abbrüchen automatisch neu (bis zu 5 Versuche mit wachsendem Abstand) und wechselt bei instabilem WebRTC auf WebSocket. Zusätzlich helfen diese Tipps:
+
+- **Näher an den Router:** Weniger Wände und Abstand zwischen Gerät und Router verbessern die Verbindung deutlich.
+- **5 GHz vs. 2,4 GHz:** 5 GHz ist schneller und weniger überlastet, hat aber geringere Reichweite. Bei größerer Entfernung ist 2,4 GHz oft stabiler.
+- **LAN-Kabel:** Wenn möglich, das Gerät per Kabel direkt mit dem Router verbinden.
+- **Mobiler Hotspot:** Als Ausweichlösung das Smartphone als Hotspot nutzen.
+- **Bandbreitenfresser schließen:** Streaming, Downloads, Cloud-Sync und Videocalls auf anderen Geräten pausieren.
+- **Router neu starten:** Strom für ca. 30 Sekunden trennen, dann neu starten.
+
 ## Project Structure
 
 ```
