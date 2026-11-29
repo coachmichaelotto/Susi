@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIQID Führungscockpit</title>
+<style>
+:root{--navy:#0d1830;--bg:#f4f6fa;--card:#fff;--line:#e3e8f0;--mut:#5d6b82;--red:#c62828;--green:#1b8a4b;--yellow:#b7791f;}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--navy);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.45}
+.wrap{max-width:1200px;margin:0 auto;padding:16px 14px 40px}
+header{background:var(--navy);color:#fff;border-radius:12px;padding:18px 20px;margin-bottom:18px;box-shadow:0 2px 8px rgba(13,24,48,.18)}
+header h1{margin:0 0 6px;font-size:1.5rem;letter-spacing:.2px}
+header .meta{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:.92rem;color:#cfd7e6}
+.stand.old{color:#ffd24d;font-weight:600}
+h2{font-size:1.1rem;margin:26px 0 10px}
+h3{font-size:.95rem;margin:16px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 1px 4px rgba(13,24,48,.07)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.tile .l{font-size:.78rem;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.tile .v{font-size:1.7rem;font-weight:700;margin:2px 0}
+.tile .s{font-size:.88rem;color:var(--mut)}
+.tile.warn{border-left:4px solid var(--yellow)}.tile.bad{border-left:4px solid var(--red)}
+.note{font-size:.85rem;color:var(--mut);margin:8px 2px 0}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th.t,td.t{text-align:left}
+th{font-size:.76rem;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);background:#fafbfd;position:sticky;top:0}
+tr.grp td{background:#eef2f8;font-weight:600;font-size:.8rem;color:var(--mut);text-align:left}
+tr.sum td{font-weight:700;background:#fafbfd}
+.neg{color:var(--red)}.pos{color:var(--green)}
+.bar{display:inline-block;width:110px;height:9px;background:#e6ebf3;border-radius:5px;overflow:hidden;vertical-align:middle}
+.bar i{display:block;height:100%;background:var(--navy);border-radius:5px}
+.hints{list-style:none;margin:0;padding:0}
+.hints li{padding:9px 12px;border-radius:8px;margin-bottom:8px;border-left:4px solid;background:#fff}
+.hints .warn{border-color:var(--yellow);background:#fff8e6}.hints .info{border-color:#3b6fd4;background:#eef3fd}.hints .bad{border-color:var(--red);background:#fdeeee}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+footer{margin-top:28px;font-size:.82rem;color:var(--mut)}
+footer .err{color:var(--red);font-weight:600}
+@media(max-width:480px){.wrap{padding:10px 8px 30px}header h1{font-size:1.25rem}.tile .v{font-size:1.4rem}.tiles{grid-template-columns:repeat(2,1fr);gap:8px}th,td{padding:6px 7px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const SNAPSHOT={"version":1,"stageBasis":"contracting","generatedAt":"2026-11-27T06:36:00+01:00","period":{"label":"November 2026","start":"2026-11-01","end":"2026-12-01"},"source":"HubSpot (Portal 5936628) · Teams Affluent BER, Affluent MUC, VIP","totals":{"open":49,"openAmt":1510000,"weighted":562000,"funding":9,"fundingAmt":810000,"fundingAged":8,"funded":134,"fundedAmt":38073060,"lost":32,"noNext":44,"overdueTasks":716},"teams":[{"key":"ber","label":"Affluent Berlin","rms":5,"open":11,"openAmt":600000,"weighted":240000,"funding":6,"fundingAmt":650000,"fundingAged":6,"funded":33,"fundedAmt":8822794,"lost":10,"noNext":8,"overdueTasks":231},{"key":"muc","label":"Affluent München","rms":4,"open":30,"openAmt":810000,"weighted":302000,"funding":1,"fundingAmt":160000,"fundingAged":0,"funded":70,"fundedAmt":12447754,"lost":12,"noNext":27,"overdueTasks":149},{"key":"vip","label":"VIP","rms":2,"open":8,"openAmt":100000,"weighted":20000,"funding":2,"fundingAmt":0,"fundingAged":2,"funded":31,"fundedAmt":16802512,"lost":10,"noNext":9,"overdueTasks":336}],"rms":[{"id":"33525049","name":"Philip Bruns","team":"ber","open":6,"openAmt":600000.0,"weighted":240000,"funding":2,"fundingAmt":650000,"fundingAged":2,"funded":17,"fundedAmt":4764194.08,"lost":10,"noNext":3,"overdueTasks":1},{"id":"284206769","name":"Daniel Meyer","team":"ber","open":0,"openAmt":0,"weighted":0,"funding":0,"fundingAmt":0,"fundingAged":0,"funded":0,"fundedAmt":0,"lost":0,"noNext":0,"overdueTasks":0},{"id":"81399799","name":"Stefan Keitel","team":"ber","open":3,"openAmt":0.0,"weighted":0,"funding":0,"fundingAmt":0,"fundingAged":0,"funded":4,"fundedAmt":1223600.0,"lost":0,"noNext":3,"overdueTasks":114},{"id":"35579458","name":"Marcel Pohl","team":"ber","open":2,"openAmt":0.0,"weighted":0,"funding":3,"fundingAmt":0,"fundingAged":3,"funded":11,"fundedAmt":2405000.0,"lost":0,"noNext":2,"overdueTasks":27},{"id":"33525033","name":"Aron Held","team":"ber","open":0,"openAmt":0,"weighted":0,"funding":1,"fundingAmt":0,"fundingAged":1,"funded":1,"fundedAmt":430000.0,"lost":0,"noNext":0,"overdueTasks":89},{"id":"33525088","name":"Christoph Wittmann","team":"muc","open":6,"openAmt":460000.0,"weighted":232000,"funding":1,"fundingAmt":160000,"fundingAged":0,"funded":16,"fundedAmt":2183333.33,"lost":8,"noNext":6,"overdueTasks":108},{"id":"33525179","name":"Lukas Nolte","team":"muc","open":8,"openAmt":350000.0,"weighted":70000,"funding":0,"fundingAmt":0,"fundingAged":0,"funded":32,"fundedAmt":4826596.79,"lost":0,"noNext":8,"overdueTasks":40},{"id":"33525131","name":"Riccardo Basta","team":"muc","open":10,"openAmt":0.0,"weighted":0,"funding":0,"fundingAmt":0,"fundingAged":0,"funded":5,"fundedAmt":335200.0,"lost":1,"noNext":10,"overdueTasks":1},{"id":"33525156","name":"Yordan Kiskinov","team":"muc","open":6,"openAmt":0.0,"weighted":0,"funding":0,"fundingAmt":0,"fundingAged":0,"funded":17,"fundedAmt":5102624.25,"lost":3,"noNext":3,"overdueTasks":0},{"id":"33524977","name":"Philipp Gruendler","team":"vip","open":3,"openAmt":100000.0,"weighted":20000,"funding":0,"fundingAmt":0,"fundingAged":0,"funded":9,"fundedAmt":11065002.07,"lost":8,"noNext":4,"overdueTasks":161},{"id":"536191758","name":"Maximilian Schwind von Egelstein","team":"vip","open":5,"openAmt":0.0,"weighted":0,"funding":2,"fundingAmt":0,"fundingAged":2,"funded":22,"fundedAmt":5737509.99,"lost":2,"noNext":5,"overdueTasks":175}],"fundingOldest":[{"id":"520800213235","name":"RM - Oliver Schweer","ownerId":"35579458","pipeline":"RM","amount":0,"since":"2026-09-10","lastActivity":"2025-01-23","owner":"Marcel Pohl","team":"Affluent Berlin"},{"id":"520832370898","name":"RM - S B","ownerId":"35579458","pipeline":"RM","amount":0,"since":"2026-09-10","lastActivity":"2026-03-25","owner":"Marcel Pohl","team":"Affluent Berlin"},{"id":"520870256838","name":"RM - Jonas Schenk","ownerId":"33525033","pipeline":"RM","amount":0,"since":"2026-09-10","lastActivity":"2026-07-07","owner":"Aron Held","team":"Affluent Berlin"},{"id":"520979584208","name":"RM - Guido Hoffmann","ownerId":"35579458","pipeline":"RM","amount":0,"since":"2026-09-10","lastActivity":"2026-06-10","owner":"Marcel Pohl","team":"Affluent Berlin"},{"id":"520834106593","name":"RM - Tino Warlich","ownerId":"536191758","pipeline":"RM","amount":0,"since":"2026-09-14","lastActivity":"2026-11-12","owner":"Maximilian Schwind von Egelstein","team":"VIP"},{"id":"520910405861","name":"RM - Hartmut Wagner","ownerId":"536191758","pipeline":"RM","amount":0,"since":"2026-09-18","lastActivity":"2026-10-05","owner":"Maximilian Schwind von Egelstein","team":"VIP"},{"id":"522307299518","name":"RM - Christoph Bernard Petersen - 22.09.26","ownerId":"33525049","pipeline":"RM","amount":400000,"since":"2026-09-22","lastActivity":"2026-11-17","owner":"Philip Bruns","team":"Affluent Berlin"},{"id":"525861576896","name":"RM - Anna Sophia Semmelroth - 09.10.26","ownerId":"33525049","pipeline":"RM","amount":250000,"since":"2026-10-09","lastActivity":"2026-10-14","owner":"Philip Bruns","team":"Affluent Berlin"}],"stalledTop":[{"id":"520988534992","name":"Lead Opportunity - Roland Börsch - duplicate, andere Opp wird gelöscht","ownerId":"33525179","stage":"Open","amount":250000,"lastActivity":"2026-08-19","owner":"Lukas Nolte","team":"Affluent München"},{"id":"521902194915","name":"RM - Stefan Friedrich Pfeiffer - 22.09.26","ownerId":"33525049","stage":"Open","amount":200000,"lastActivity":"2026-09-28","owner":"Philip Bruns","team":"Affluent Berlin"},{"id":"520876159170","name":"Lead Opportunity - Helmuth Bühler","ownerId":"33524977","stage":"Open","amount":100000,"lastActivity":"2026-10-11","owner":"Philipp Gruendler","team":"VIP"},{"id":"520967118046","name":"Lead Opportunity - Alexander Kamenz","ownerId":"33524977","stage":"Open","amount":0,"lastActivity":"2026-10-19","owner":"Philipp Gruendler","team":"VIP"},{"id":"520823992563","name":"Lead Opportunity - Reinhold Hammer","ownerId":"536191758","stage":"Open","amount":0,"lastActivity":"2026-10-29","owner":"Maximilian Schwind von Egelstein","team":"VIP"},{"id":"520834503887","name":"Lead Opportunity - Matthias Gierke","ownerId":"33525131","stage":"Open","amount":0,"lastActivity":"2026-10-08","owner":"Riccardo Basta","team":"Affluent München"},{"id":"520843390152","name":"Lead Opportunity - Jan Steinhoff","ownerId":"33525088","stage":"Open","amount":0,"lastActivity":"2026-08-14","owner":"Christoph Wittmann","team":"Affluent München"},{"id":"520848889019","name":"Lead Opportunity - Jonas Sickau","ownerId":"33525088","stage":"Open","amount":0,"lastActivity":"2026-08-20","owner":"Christoph Wittmann","team":"Affluent München"}],"stalledTotal":74,"hints":[{"level":"warn","text":"8 von 9 Deals stehen seit über 21 Tagen im Contracting, Geld noch nicht eingezahlt – am meisten bei Marcel Pohl (3)."},{"level":"warn","text":"44 offene Deals mit Abschluss diesen Monat haben keinen nächsten Schritt – Schwerpunkt Riccardo Basta (10)."},{"level":"info","text":"716 überfällige Aufgaben (letzte 30 Tage) im Team, davon 175 bei Maximilian Schwind von Egelstein."},{"level":"info","text":"74 offene Deals ohne Aktivität seit 14 Tagen (Abschluss ab Monatsbeginn)."}],"errors":[],"ziele":{"quelle":"NNM: Omni (Stand 2026-11-26) · Ziele: Plan: Omni Business Steering Report - Overall (Business Plan, Produktebene), abgerufen 12.11.2026","hinweis":"Monatsziele laut Omni Business Plan fuer Nov und Dez 2026. Fuer weitere Monate gilt der Eintrag standard (Oktober-Plan laut Omni) bis echte Planwerte abgerufen werden.","arbeitstageMonat":21,"arbeitstageVergangen":19,"kw":48,"wocheVon":"2026-11-23","wocheBis":"2026-11-27","zeilen":[{"key":"total","label":"NNM gesamt","gruppe":"Gesamt","sicherheit":"hoch","monatsziel":100379619,"istMonat":14616955,"sollBisHeute":90819655,"quoteMonat":15,"abweichungSoll":-76202700,"restProTag":42881332,"wochenziel":23899909,"istWoche":2625145,"sollWoche":19119927,"vorwocheZiel":23899909,"vorwocheIst":5006245},{"key":"wealth","label":"Wealth gesamt","gruppe":"Wealth","sicherheit":"hoch","monatsziel":57800709,"istMonat":-663006,"sollBisHeute":52295880,"quoteMonat":-1,"abweichungSoll":-52958886,"restProTag":29231858,"wochenziel":13762074,"istWoche":800912,"sollWoche":11009659,"vorwocheZiel":13762074,"vorwocheIst":-2104077},{"key":"global","label":"Global","gruppe":"Wealth","sicherheit":"hoch","monatsziel":35525032,"istMonat":13142197,"sollBisHeute":32141696,"quoteMonat":37,"abweichungSoll":-18999498,"restProTag":11191417,"wochenziel":8458341,"istWoche":3412724,"sollWoche":6766673,"vorwocheZiel":8458341,"vorwocheIst":1490805},{"key":"gfut","label":"Global Future","gruppe":"Wealth","sicherheit":"hoch","monatsziel":7796625,"istMonat":1647315,"sollBisHeute":7054089,"quoteMonat":21,"abweichungSoll":-5406774,"restProTag":3074655,"wochenziel":1856339,"istWoche":52009,"sollWoche":1485071,"vorwocheZiel":1856339,"vorwocheIst":885675},{"key":"select","label":"Select","gruppe":"Wealth","sicherheit":"hoch","monatsziel":5459841,"istMonat":1541119,"sollBisHeute":4939856,"quoteMonat":28,"abweichungSoll":-3398737,"restProTag":1959361,"wochenziel":1299962,"istWoche":-408295,"sollWoche":1039970,"vorwocheZiel":1299962,"vorwocheIst":110787},{"key":"income","label":"Income","gruppe":"Wealth","sicherheit":"hoch","monatsziel":9019211,"istMonat":-16993637,"sollBisHeute":8160239,"quoteMonat":-188,"abweichungSoll":-25153876,"restProTag":13006424,"wochenziel":2147431,"istWoche":-2255527,"sollWoche":1717945,"vorwocheZiel":2147431,"vorwocheIst":-4591344},{"key":"pm","label":"Private Markets gesamt","gruppe":"Private Markets","sicherheit":"hoch","monatsziel":42578910,"istMonat":14027217,"sollBisHeute":38523776,"quoteMonat":33,"abweichungSoll":-24496558,"restProTag":14275846,"wochenziel":10137836,"istWoche":1221255,"sollWoche":8110269,"vorwocheZiel":10137836,"vorwocheIst":7465493},{"key":"penxt","label":"PE NXT","gruppe":"Private Markets","sicherheit":"hoch","monatsziel":9354247,"istMonat":5091142,"sollBisHeute":8463366,"quoteMonat":54,"abweichungSoll":-3372225,"restProTag":2131553,"wochenziel":2227202,"istWoche":522778,"sollWoche":1781761,"vorwocheZiel":2227202,"vorwocheIst":1744697},{"key":"infra","label":"Infra NXT","gruppe":"Private Markets","sicherheit":"hoch","monatsziel":5940702,"istMonat":2512734,"sollBisHeute":5374921,"quoteMonat":42,"abweichungSoll":-2862187,"restProTag":1713984,"wochenziel":1414453,"istWoche":585396,"sollWoche":1131562,"vorwocheZiel":1414453,"vorwocheIst":988600},{"key":"debt","label":"Debt NXT","gruppe":"Private Markets","sicherheit":"hoch","monatsziel":5940702,"istMonat":1298242,"sollBisHeute":5374921,"quoteMonat":22,"abweichungSoll":-4076679,"restProTag":2321230,"wochenziel":1414453,"istWoche":213082,"sollWoche":1131562,"vorwocheZiel":1414453,"vorwocheIst":457096},{"key":"pepro","label":"PE PRO","gruppe":"Private Markets","sicherheit":"hoch","monatsziel":10224532,"istMonat":5125100,"sollBisHeute":9250767,"quoteMonat":50,"abweichungSoll":-4125667,"restProTag":2549716,"wochenziel":2434412,"istWoche":-100000,"sollWoche":1947530,"vorwocheZiel":2434412,"vorwocheIst":4275100},{"key":"vcpro","label":"VC PRO","gruppe":"Private Markets","sicherheit":"hoch","monatsziel":11118727,"istMonat":0,"sollBisHeute":10059801,"quoteMonat":0,"abweichungSoll":-10059801,"restProTag":5559364,"wochenziel":2647316,"istWoche":0,"sollWoche":2117853,"vorwocheZiel":2647316,"vorwocheIst":0}],"ytd":{"ist":278028813.67,"planBisVormonat":562346047,"hinweis":"Summe der Monatsplaene Jan-Okt 2026 laut Omni Business Plan (Business Steering Report). Ersetzt die fruehere Ableitung 756 Mio."},"aum":{"ist":4158770372.89,"ziel":4289000000}},"fundedBacklog":{"label":"Funded-Rückstau (Deals in Funded ohne Closed Won, Dealvolumen – kein NNM)","pipeline":"878343050","stage":"5647676606","teams":{"ber":{"count":28,"amount":8453503.33},"muc":{"count":16,"amount":2809529.34},"vip":{"count":5,"amount":3807041.15}},"total":{"count":49,"amount":15070073.82},"owners":[{"id":"33525131","name":"Riccardo Basta","team":"muc","count":16,"amount":2809529.34},{"id":"81399799","name":"Stefan Keitel","team":"ber","count":16,"amount":5713306.33},{"id":"33525033","name":"Aron Held","team":"ber","count":10,"amount":2685200},{"id":"33524977","name":"Philipp Gruendler","team":"vip","count":5,"amount":3807041.15},{"id":"33525049","name":"Philip Bruns","team":"ber","count":2,"amount":54997}]}};
+</script>
+<script>
+(function(){
+const nf=new Intl.NumberFormat('de-DE',{maximumFractionDigits:0});
+const nf1=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
+const isN=v=>typeof v==='number'&&isFinite(v);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function n(v){return isN(v)?nf.format(v):'–'}
+function eur(v){
+  if(!isN(v))return '–';
+  const a=Math.abs(v);
+  if(a>=1e6)return nf1.format(v/1e6)+' Mio. €';
+  if(a>=1e4)return nf.format(v/1e3)+' Tsd. €';
+  return nf.format(v)+' €';
+}
+function eurF(v){return isN(v)?nf.format(v)+' €':'–'}
+function cell(v){return `<td title="${esc(eurF(v))}">${eur(v)}</td>`}
+function dev(v){ if(!isN(v))return '<td>–</td>'; const c=v<0?'neg':(v>0?'pos':''); return `<td class="${c}" title="${esc(eurF(v))}">${(v>0?'+':'')+eur(v)}</td>`}
+function pct(v){return isN(v)?nf.format(v)+' %':'–'}
+function dt(s){ if(!s)return '–'; const d=new Date(s.length<=10?s+'T00:00:00':s); return isNaN(d)?esc(s):d.toLocaleDateString('de-DE')}
+function dtt(s){const d=new Date(s);return isNaN(d)?esc(s):d.toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}
+function bar(q){ if(!isN(q))return '–'; const w=Math.max(0,Math.min(100,q)); return `<span class="bar"><i style="width:${w}%"></i></span>`}
+
+function render(S){
+  const T=S.totals||{},Z=S.ziele;
+  const age=(Date.now()-new Date(S.generatedAt).getTime())/36e5;
+  const old=isN(age)&&age>36;
+  let h=`<header><h1>LIQID Führungscockpit</h1><div class="meta">
+   <span class="stand${old?' old':''}">Stand: ${esc(new Date(S.generatedAt).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Berlin'}))}${old?' (älter als 36 Std.)':''}</span>
+   <span>Zeitraum: ${esc(S.period&&S.period.label)}</span></div></header>`;
+
+  // 2 Kacheln
+  const tile=(l,v,s,c)=>`<div class="card tile ${c||''}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s||'&nbsp;'}</div></div>`;
+  h+=`<h2>Kennzahlen</h2><div class="tiles">`+
+   tile('Offene Deals',n(T.open),eur(T.openAmt))+
+   tile('Gewichtet',eur(T.weighted),'gewichtetes Volumen')+
+   tile('Funding',n(T.funding),eur(T.fundingAmt)+' · davon &gt;21 Tage: '+n(T.fundingAged),T.fundingAged?'warn':'')+
+   tile('Funded',n(T.funded),eur(T.fundedAmt))+
+   tile('Verloren',n(T.lost),'')+
+   tile('Ohne nächsten Schritt',n(T.noNext),'offene Deals',T.noNext?'warn':'')+
+   tile('Überfällige Aufgaben',n(T.overdueTasks),'letzte 30 Tage',T.overdueTasks?'bad':'')+
+   `</div><p class="note">Hinweis: Dealvolumen, kein NNM.</p>`;
+
+  // 3 Ziele
+  if(Z){
+    h+=`<h2>Ziele &amp; Pace (NNM)</h2><div class="card"><div class="note" style="margin:0 0 8px">Arbeitstage: ${n(Z.arbeitstageVergangen)} von ${n(Z.arbeitstageMonat)} vergangen · KW ${n(Z.kw)} (${dt(Z.wocheVon)} – ${dt(Z.wocheBis)})</div>
+    <h3>Monat</h3><div class="scroll"><table><thead><tr><th>Produkt</th><th>Monatsziel</th><th>Ist</th><th>Quote</th><th>Soll bis heute</th><th>Abweichung</th><th>Rest/Tag</th><th class="t">Fortschritt</th></tr></thead><tbody>`;
+    let g=null;
+    (Z.zeilen||[]).forEach(r=>{
+      if(r.gruppe!==g&&r.gruppe!=='Gesamt'){g=r.gruppe;h+=`<tr class="grp"><td colspan="8">${esc(g)}</td></tr>`}
+      const sum=r.gruppe==='Gesamt';
+      h+=`<tr class="${sum?'sum':''}"><td>${esc(r.label)}</td>${cell(r.monatsziel)}${cell(r.istMonat)}<td>${pct(r.quoteMonat)}</td>${cell(r.sollBisHeute)}${dev(r.abweichungSoll)}${cell(r.restProTag)}<td class="t">${bar(r.quoteMonat)}</td></tr>`;
+    });
+    h+=`</tbody></table></div>
+    <h3>Woche (KW ${n(Z.kw)}) und Vorwoche</h3><div class="scroll"><table><thead><tr><th>Produkt</th><th>Wochenziel</th><th>Ist Woche</th><th>Soll bis heute</th><th>Abweichung</th><th>Vorwoche Ziel</th><th>Vorwoche Ist</th></tr></thead><tbody>`;
+    (Z.zeilen||[]).forEach(r=>{
+      const d=(isN(r.istWoche)&&isN(r.sollWoche))?r.istWoche-r.sollWoche:null;
+      h+=`<tr class="${r.gruppe==='Gesamt'?'sum':''}"><td>${esc(r.label)}</td>${cell(r.wochenziel)}${cell(r.istWoche)}${cell(r.sollWoche)}${dev(d)}${cell(r.vorwocheZiel)}${cell(r.vorwocheIst)}</tr>`;
+    });
+    h+=`</tbody></table></div>`;
+    const y=Z.ytd,a=Z.aum;
+    if(y||a){
+      h+=`<h3>YTD &amp; AuM</h3><div class="kv">`;
+      if(y){const q=(isN(y.ist)&&isN(y.planBisVormonat)&&y.planBisVormonat)?y.ist/y.planBisVormonat*100:null;
+        h+=`<div class="card tile"><div class="l">NNM YTD (Ist)</div><div class="v">${eur(y.ist)}</div><div class="s">Plan bis Vormonat: ${eur(y.planBisVormonat)}${isN(q)?' · '+pct(q):''}</div></div>`;}
+      if(a){const q=(isN(a.ist)&&isN(a.ziel)&&a.ziel)?a.ist/a.ziel*100:null;
+        h+=`<div class="card tile"><div class="l">AuM</div><div class="v">${eur(a.ist)}</div><div class="s">Ziel: ${eur(a.ziel)}${isN(q)?' · '+pct(q):''}</div></div>`;}
+      h+=`</div>`;
+      if(y&&y.hinweis)h+=`<p class="note">${esc(y.hinweis)}</p>`;
+    }
+    if(Z.hinweis)h+=`<p class="note">${esc(Z.hinweis)}</p>`;
+    if(Z.quelle)h+=`<p class="note">Quelle: ${esc(Z.quelle)}</p>`;
+    h+=`</div>`;
+  }
+
+  // 4 Teams / RMs
+  const cols=`<th>Offen</th><th>Volumen</th><th>Gewichtet</th><th>Funding</th><th>Funding-Vol.</th><th>&gt;21 Tage</th><th>Funded</th><th>Funded-Vol.</th><th>Verloren</th><th>Ohne Schritt</th><th>Überf. Aufg.</th>`;
+  const vals=r=>`<td>${n(r.open)}</td>${cell(r.openAmt)}${cell(r.weighted)}<td>${n(r.funding)}</td>${cell(r.fundingAmt)}<td>${n(r.fundingAged)}</td><td>${n(r.funded)}</td>${cell(r.fundedAmt)}<td>${n(r.lost)}</td><td>${n(r.noNext)}</td><td>${n(r.overdueTasks)}</td>`;
+  const tl={};(S.teams||[]).forEach(t=>tl[t.key]=t.label);
+  h+=`<h2>Teams</h2><div class="card scroll"><table><thead><tr><th>Team</th><th>RMs</th>${cols}</tr></thead><tbody>`+
+    (S.teams||[]).map(t=>`<tr><td>${esc(t.label)}</td><td>${n(t.rms)}</td>${vals(t)}</tr>`).join('')+`</tbody></table></div>`;
+  h+=`<h2>Relationship Manager</h2><div class="card scroll"><table><thead><tr><th>RM</th><th class="t">Team</th>${cols}</tr></thead><tbody>`+
+    (S.rms||[]).map(r=>`<tr><td>${esc(r.name)}</td><td class="t">${esc(tl[r.team]||r.team)}</td>${vals(r)}</tr>`).join('')+`</tbody></table></div>`;
+
+  // 5 Hinweise
+  h+=`<h2>Hinweise</h2>`;
+  if((S.hints||[]).length){
+    h+=`<ul class="hints">`+S.hints.map(x=>{const c=x.level==='warn'||x.level==='bad'||x.level==='info'?x.level:'info';return `<li class="${c}">${esc(x.text)}</li>`}).join('')+`</ul>`;
+  }else h+=`<p class="note">Keine Hinweise.</p>`;
+  if((S.fundingOldest||[]).length){
+    h+=`<h3>Älteste Funding-Fälle</h3><div class="card scroll"><table><thead><tr><th>Deal</th><th class="t">Owner</th><th class="t">Team</th><th>Betrag</th><th>Seit</th><th>Letzte Aktivität</th></tr></thead><tbody>`+
+    S.fundingOldest.map(d=>`<tr><td>${esc(d.name)}</td><td class="t">${esc(d.owner)}</td><td class="t">${esc(d.team)}</td>${cell(d.amount)}<td>${dt(d.since)}</td><td>${dt(d.lastActivity)}</td></tr>`).join('')+`</tbody></table></div>`;
+  }
+  if((S.stalledTop||[]).length){
+    h+=`<h3>Stillstand (Top${isN(S.stalledTotal)?' – gesamt '+n(S.stalledTotal):''})</h3><div class="card scroll"><table><thead><tr><th>Deal</th><th class="t">Owner</th><th class="t">Team</th><th class="t">Stage</th><th>Betrag</th><th>Letzte Aktivität</th></tr></thead><tbody>`+
+    S.stalledTop.map(d=>`<tr><td>${esc(d.name)}</td><td class="t">${esc(d.owner)}</td><td class="t">${esc(d.team)}</td><td class="t">${esc(d.stage)}</td>${cell(d.amount)}<td>${dt(d.lastActivity)}</td></tr>`).join('')+`</tbody></table></div>`;
+  }
+  const fb=S.fundedBacklog;
+  if(fb&&fb.total){
+    h+=`<h3>Funded-Rückstau</h3><div class="card"><div><b>${n(fb.total.count)}</b> Deals · ${eur(fb.total.amount)}</div><p class="note" style="margin:4px 0 0">${esc(fb.label)}</p></div>`;
+  }
+
+  // 6 Fuß
+  const errs=S.errors||[];
+  h+=`<footer><div>Quelle: ${esc(S.source)}</div>`+(errs.length?`<div class="err">Fehler: ${errs.map(esc).join('; ')}</div>`:'')+`</footer>`;
+  document.getElementById('app').innerHTML=h;
+}
+render(SNAPSHOT);
+try{
+  if(location.protocol!=='file:')fetch('snapshot.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(j&&j.totals)render(j)}).catch(()=>{});
+}catch(e){}
+})();
+</script>
+</body>
+</html>
