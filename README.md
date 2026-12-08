@@ -33,6 +33,26 @@ VITE_ELEVENLABS_API_KEY=your_api_key_here
 VITE_AGENT_ID=agent_6001kmswk8etf5rrfknb32hamt1k
 ```
 
+## Agent-CLI (CLI-Anything)
+
+Unter `agent-harness/` liegt `cli-anything-susi`, ein agent-natives CLI (nach den Konventionen von
+[HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything)) fuer die ElevenLabs-Agents-REST-API.
+
+```bash
+cd agent-harness
+pip install -e .
+export ELEVENLABS_API_KEY=...   # oder VITE_ELEVENLABS_API_KEY; Agent-ID via VITE_AGENT_ID / AGENT_ID (Default: Susi)
+
+cli-anything-susi --json status              # gesetzte Env-Werte (API-Key maskiert)
+cli-anything-susi agent info                 # Agent-Konfiguration
+cli-anything-susi conversation list          # Gespraeche auflisten
+cli-anything-susi conversation get <id>      # einzelnes Gespraech
+cli-anything-susi signed-url                 # Signed URL fuer eine Session
+cli-anything-susi                            # interaktive REPL
+```
+
+Jeder Befehl unterstuetzt `--json`. Tests (ohne Netzwerk): `pip install -e ".[dev]" && pytest cli_anything/susi/tests`.
+
 ## Documentation
 
 - [Full Documentation](https://elevenlabs.io/docs/eleven-agents)
@@ -49,6 +69,7 @@ VITE_AGENT_ID=agent_6001kmswk8etf5rrfknb32hamt1k
 │   │   └── SusiAgent.jsx
 │   ├── App.jsx
 │   └── main.jsx
+├── agent-harness/        # cli-anything-susi
 ├── public/
 ├── package.json
 ├── vite.config.js
