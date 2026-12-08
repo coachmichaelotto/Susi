@@ -60,6 +60,32 @@ cli-anything-susi                            # interaktive REPL
 
 Jeder Befehl unterstuetzt `--json`. Schreibende Befehle (`agent update`, `agent restore`, `call outbound`, `test run`) kennen `--dry-run` (zeigt Methode, URL und Body, sendet nichts) und fragen vor dem Senden nach; mit `--json` ist `--yes` Pflicht. `agent update` legt vorher automatisch ein Backup an (`--no-backup` zum Abschalten). Tests (ohne Netzwerk): `pip install -e ".[dev]" && pytest cli_anything/susi/tests`.
 
+### Aircall (`aircall-harness/`)
+
+Zweites CLI-Anything-Harness `cli-anything-aircall` fuer die Aircall-Telefonie-REST-API (getrennt installierbar):
+
+```bash
+cd aircall-harness
+pip install -e .
+export AIRCALL_API_ID=...      # API ID und Token: Aircall Dashboard > Integrations & API
+export AIRCALL_API_TOKEN=...
+
+cli-anything-aircall --json status           # gesetzte Credentials (maskiert)
+cli-anything-aircall ping
+cli-anything-aircall call list --direction inbound
+cli-anything-aircall call search --phone-number +491701234567
+cli-anything-aircall number list | user list | contact list | webhook list
+cli-anything-aircall call dial --user-id ID --number-id ID --to +491701234567 --dry-run
+cli-anything-aircall call comment ID --text "..."
+cli-anything-aircall call tag ID --tag-id 1
+cli-anything-aircall contact create --first-name Max --phone +491701234567
+cli-anything-aircall webhook create --url https://example.com/hook --event call.ended
+cli-anything-aircall webhook delete ID
+```
+
+Schreibende Befehle kennen `--dry-run` und fragen nach; mit `--json` ist `--yes` Pflicht. Bei HTTP 429 enthaelt
+die Fehlermeldung `Retry-After` / `X-AircallApi-Reset`. Tests: `pytest cli_anything/aircall/tests`.
+
 ## Documentation
 
 - [Full Documentation](https://elevenlabs.io/docs/eleven-agents)
@@ -77,6 +103,7 @@ Jeder Befehl unterstuetzt `--json`. Schreibende Befehle (`agent update`, `agent 
 │   ├── App.jsx
 │   └── main.jsx
 ├── agent-harness/        # cli-anything-susi
+├── aircall-harness/      # cli-anything-aircall
 ├── public/
 ├── package.json
 ├── vite.config.js
