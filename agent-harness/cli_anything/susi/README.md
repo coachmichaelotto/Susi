@@ -29,6 +29,22 @@ cli-anything-susi signed-url
 cli-anything-susi                               # interactive REPL
 ```
 
+Write commands (all support `--dry-run`, and need confirmation or `--yes`/`-y`; with `--json` and no `--yes`
+they fail with `{"error": "confirmation required, pass --yes"}`, exit 1):
+
+```bash
+cli-anything-susi agent update [--name N] [--prompt T | --prompt-file F] [--first-message T] [--language de] [--voice-id ID] [--llm M] [--no-backup] [--dry-run] [-y]
+cli-anything-susi agent backup [-o FILE]
+cli-anything-susi agent restore FILE [--dry-run] [-y]
+cli-anything-susi call outbound --to +491701234567 --phone-number-id ID [--dry-run] [-y]
+cli-anything-susi phone list                      # read-only, finds the phone-number-id
+cli-anything-susi test list
+cli-anything-susi test run [--test-id ID ...] [--dry-run] [-y]   # default: all tests attached to the agent
+```
+
+`agent update` saves a backup of the current config to `susi-agent-backup-<timestamp>.json` (current directory)
+before patching unless `--no-backup`. `--dry-run` prints method, URL and JSON body and sends nothing (the API key is never printed).
+
 Every command accepts the root-level `--json` flag. Errors are emitted as `{"error": "..."}` with exit code 1.
 
 ## Tests

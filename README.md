@@ -48,10 +48,17 @@ cli-anything-susi agent info                 # Agent-Konfiguration
 cli-anything-susi conversation list          # Gespraeche auflisten
 cli-anything-susi conversation get <id>      # einzelnes Gespraech
 cli-anything-susi signed-url                 # Signed URL fuer eine Session
+cli-anything-susi agent update --first-message "Hallo" --dry-run   # Schreibbefehl, erst Trockenlauf
+cli-anything-susi agent backup -o backup.json
+cli-anything-susi agent restore backup.json
+cli-anything-susi phone list                 # phone-number-id finden
+cli-anything-susi call outbound --to +491701234567 --phone-number-id ID
+cli-anything-susi test list
+cli-anything-susi test run [--test-id ID ...]
 cli-anything-susi                            # interaktive REPL
 ```
 
-Jeder Befehl unterstuetzt `--json`. Tests (ohne Netzwerk): `pip install -e ".[dev]" && pytest cli_anything/susi/tests`.
+Jeder Befehl unterstuetzt `--json`. Schreibende Befehle (`agent update`, `agent restore`, `call outbound`, `test run`) kennen `--dry-run` (zeigt Methode, URL und Body, sendet nichts) und fragen vor dem Senden nach; mit `--json` ist `--yes` Pflicht. `agent update` legt vorher automatisch ein Backup an (`--no-backup` zum Abschalten). Tests (ohne Netzwerk): `pip install -e ".[dev]" && pytest cli_anything/susi/tests`.
 
 ## Documentation
 

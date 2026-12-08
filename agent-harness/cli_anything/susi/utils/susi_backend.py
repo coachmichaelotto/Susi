@@ -50,19 +50,33 @@ def mask_secret(value: str) -> str:
     return f"{value[:3]}{'*' * 6}{value[-2:]}"
 
 
-def request(path: str, params: dict[str, Any] | None = None) -> Any:
-    """GET {BASE_URL}{path} and return decoded JSON. Raises RuntimeError on failure."""
-    key = get_api_key()
+def full_url(path: str, params: dict[str, Any] | None = None) -> str:
     query = urllib.parse.urlencode({k: v for k, v in (params or {}).items() if v is not None})
-    url = f"{BASE_URL}{path}" + (f"?{query}" if query else "")
-    req = urllib.request.Request(
-        url,
-        headers={"xi-api-key": key, "Accept": "application/json", "User-Agent": "cli-anything-susi"},
-        method="GET",
-    )
+    return f"{BASE_URL}{path}" + (f"?{query}" if query else "")
+
+
+def request(method: str, path: str | dict | None = None, params: dict[str, Any] | None = None,
+            body: Any = None) -> Any:
+    """Send an HTTP request and return decoded JSON. Raises RuntimeError on failure.
+
+    Backwards compatible: ``request("/v1/x", {"a": 1})`` is treated as a GET.
+    """
+    if method.startswith("/"):  # legacy signature request(path, params)
+        method, path, params = "GET", method, path  # type: ignore[assignment]
+    method = method.upper()
+    if method not in ("GET", "POST", "PATCH", "DELETE"):
+        raise RuntimeError(f"Unsupported HTTP method: {method}")
+    key = get_api_key()
+    url = full_url(path, params)  # type: ignore[arg-type]
+    headers = {"xi-api-key": key, "Accept": "application/json", "User-Agent": "cli-anything-susi"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-            body = resp.read().decode("utf-8")
+            raw = resp.read().decode("utf-8")
     except urllib.error.HTTPError as exc:
         detail = ""
         try:
@@ -73,6 +87,6 @@ def request(path: str, params: dict[str, Any] | None = None) -> Any:
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Network error calling {path}: {exc.reason}") from exc
     try:
-        return json.loads(body) if body else {}
+        return json.loads(raw) if raw else {}
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"Invalid JSON from {path}: {exc}") from exc

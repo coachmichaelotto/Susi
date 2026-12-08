@@ -139,6 +139,146 @@ def signed_url_cmd(agent_id: str | None) -> None:
     _out(core.signed_url(agent_id))
 
 
+
+# ---------------------------------------------------------------------------
+# Write commands (all support --dry-run and require confirmation / --yes)
+# ---------------------------------------------------------------------------
+
+def _write_options(fn):
+    fn = click.option("--yes", "-y", is_flag=True, help="Skip the confirmation prompt.")(fn)
+    fn = click.option("--dry-run", is_flag=True,
+                      help="Print method, URL and body; send nothing.")(fn)
+    return fn
+
+
+def _run_write(p: dict, summary: str, dry_run: bool, yes: bool, before=None) -> None:
+    """Dry-run / confirm / execute a write plan."""
+    view = {"method": p["method"], "url": core.plan_url(p), "body": p["body"]}
+    if dry_run:
+        if _json_output:
+            _out({"dry_run": True, **view})
+        else:
+            click.echo(f"[dry-run] {summary}")
+            click.echo(f"{view['method']} {view['url']}")
+            click.echo(json.dumps(view["body"], indent=2, ensure_ascii=False))
+        return
+    if not yes:
+        if _json_output:
+            _err("confirmation required, pass --yes")
+            sys.exit(1)
+        click.echo(f"{view['method']} {view['url']}")
+        click.echo(json.dumps(view["body"], indent=2, ensure_ascii=False))
+        if not click.confirm(f"{summary} - proceed?", default=False):
+            click.echo("Aborted.", err=True)
+            sys.exit(1)
+    extra = before() if before else {}
+    result = core.execute(p)
+    _out({**extra, "result": result} if extra else result)
+
+
+@agent_group.command("update")
+@click.option("--agent-id", default=None, help="Override the agent ID.")
+@click.option("--name", default=None, help="New agent name.")
+@click.option("--prompt", default=None, help="New system prompt text.")
+@click.option("--prompt-file", type=click.Path(exists=True, dir_okay=False), default=None,
+              help="Read the system prompt from this file.")
+@click.option("--first-message", default=None, help="New first message.")
+@click.option("--language", default=None, help="Language code, e.g. de.")
+@click.option("--voice-id", default=None, help="TTS voice ID.")
+@click.option("--llm", default=None, help="LLM model name.")
+@click.option("--no-backup", is_flag=True, help="Do not save the current config before patching.")
+@_write_options
+@_handle_errors
+def agent_update_cmd(agent_id, name, prompt, prompt_file, first_message, language,
+                     voice_id, llm, no_backup, dry_run, yes):
+    """Update the agent (PATCH /v1/convai/agents/{id}); backs up the current config first."""
+    if prompt and prompt_file:
+        raise RuntimeError("Use either --prompt or --prompt-file, not both.")
+    if prompt_file:
+        with open(prompt_file, encoding="utf-8") as fh:
+            prompt = fh.read()
+    p = core.plan_update(agent_id, name=name, prompt=prompt, first_message=first_message,
+                         language=language, voice_id=voice_id, llm=llm)
+
+    def _backup():
+        if no_backup:
+            return {}
+        return {"backup_file": core.backup(agent_id)["file"]}
+
+    _run_write(p, "Update agent", dry_run, yes, before=_backup)
+
+
+@agent_group.command("backup")
+@click.option("--agent-id", default=None, help="Override the agent ID.")
+@click.option("--output", "-o", default=None, help="Output file (default susi-agent-backup-<timestamp>.json).")
+@_handle_errors
+def agent_backup_cmd(agent_id, output):
+    """Save the full agent configuration to a JSON file."""
+    _out(core.backup(agent_id, output))
+
+
+@agent_group.command("restore")
+@click.argument("file", type=click.Path(exists=True, dir_okay=False))
+@click.option("--agent-id", default=None, help="Override the agent ID.")
+@_write_options
+@_handle_errors
+def agent_restore_cmd(file, agent_id, dry_run, yes):
+    """Restore conversation_config/platform_settings/name from a backup FILE."""
+    _run_write(core.plan_restore(file, agent_id), f"Restore agent from {file}", dry_run, yes)
+
+
+@cli.group("call")
+def call_group() -> None:
+    """Phone call commands."""
+
+
+@call_group.command("outbound")
+@click.option("--to", required=True, help="Target number in E.164 format, e.g. +491701234567.")
+@click.option("--phone-number-id", required=True, help="Agent phone number ID (see `phone list`).")
+@click.option("--agent-id", default=None, help="Override the agent ID.")
+@_write_options
+@_handle_errors
+def call_outbound_cmd(to, phone_number_id, agent_id, dry_run, yes):
+    """Start an outbound call (POST /v1/convai/twilio/outbound-call)."""
+    p = core.plan_outbound(to, phone_number_id, agent_id)
+    _run_write(p, f"Place outbound call to {to}", dry_run, yes)
+
+
+@cli.group("phone")
+def phone_group() -> None:
+    """Phone number commands."""
+
+
+@phone_group.command("list")
+@_handle_errors
+def phone_list_cmd() -> None:
+    """List phone numbers (GET /v1/convai/phone-numbers)."""
+    _out(core.list_phone_numbers())
+
+
+@cli.group("test")
+def test_group() -> None:
+    """Agent test commands."""
+
+
+@test_group.command("list")
+@_handle_errors
+def test_list_cmd() -> None:
+    """List agent tests (GET /v1/convai/agent-testing)."""
+    _out(core.list_tests())
+
+
+@test_group.command("run")
+@click.option("--agent-id", default=None, help="Override the agent ID.")
+@click.option("--test-id", "test_ids", multiple=True, help="Test ID (repeatable). Default: all attached tests.")
+@_write_options
+@_handle_errors
+def test_run_cmd(agent_id, test_ids, dry_run, yes):
+    """Run tests against the agent (POST /v1/convai/agents/{id}/run-tests)."""
+    p = core.plan_run_tests(agent_id, test_ids)
+    _run_write(p, f"Run {len(p['body']['tests'])} test(s)", dry_run, yes)
+
+
 @cli.command("repl")
 def repl() -> None:
     """Start the interactive REPL (default when no subcommand is given)."""
